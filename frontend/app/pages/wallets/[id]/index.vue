@@ -3,13 +3,15 @@ import type { Transaction } from '~/types'
 
 const { loaded: walletsLoaded, fetchWallets } = useWallets()
 const wallet = useCurrentWallet()
-const { categories, loaded: categoriesLoaded, fetchCategories } = useCategories()
 const {
   page: transactionPage,
   summary,
+  options,
   pageLoaded,
-  summaryLoaded,
-  init,
+  error,
+  refreshing,
+  open,
+  refresh,
   removeTransaction
 } = useTransactions()
 const { user } = useAuth()
@@ -38,8 +40,7 @@ watch(
   () => wallet.value?.id,
   (id) => {
     if (id === undefined) return
-    init(wallet.value!.members.map((member) => member.id))
-    if (!categoriesLoaded.value) fetchCategories()
+    open(id)
   },
   { immediate: true }
 )
@@ -48,7 +49,7 @@ watchEffect(() => {
   if (walletsLoaded.value && !wallet.value) navigateTo(ROUTES.HOME)
 })
 
-const ready = computed(() => walletsLoaded.value && categoriesLoaded.value && !!wallet.value)
+const ready = computed(() => walletsLoaded.value && !!options.value && !!wallet.value)
 
 const { month, filters, sort, page } = useTransactionQuery(
   ready,
@@ -74,6 +75,10 @@ const limit = computed(() =>
     : undefined
 )
 
+const limitExpected = computed(
+  () => wallet.value?.monthlyLimit !== null && month.value === currentMonth
+)
+
 const canManage = (transaction: Transaction) =>
   isOwner.value ||
   (wallet.value?.role === WALLET_ROLES.MEMBER && transaction.authorId === user.value?.id)
@@ -82,8 +87,10 @@ const onEdit = (transaction: Transaction) =>
   openTransaction({
     transaction,
     walletName: wallet.value?.name ?? '',
-    authorName: wallet.value?.members.find((member) => member.id === transaction.authorId)
-      ?.displayName
+    month: month.value,
+    authorName: options.value?.members.find(
+      (member) => member.id === transaction.authorId && member.role
+    )?.displayName
   })
 
 const onRemove = (transaction: Transaction) =>
@@ -95,8 +102,10 @@ const onRemove = (transaction: Transaction) =>
       try {
         await removeTransaction(transaction.id)
         showSuccess('Usunięto transakcję.')
-      } catch {
-        showError('Nie udało się usunąć transakcji.')
+      } catch (error) {
+        showError(
+          getErrorMessage(error, TRANSACTION_ERROR_MESSAGES, 'Nie udało się usunąć transakcji.')
+        )
       }
     }
   })
@@ -130,7 +139,7 @@ const onRemove = (transaction: Transaction) =>
           icon="i-lucide-plus"
           label="Dodaj transakcję"
           class="hidden lg:inline-flex"
-          @click="openTransaction({ walletName: wallet.name })"
+          @click="openTransaction({ walletName: wallet.name, month })"
         />
       </template>
 
@@ -140,14 +149,20 @@ const onRemove = (transaction: Transaction) =>
       </template>
     </template>
 
-    <div v-if="wallet" class="flex w-full flex-col gap-4">
+    <UiLoadError
+      v-if="error"
+      title="Nie udało się wczytać portfela."
+      @retry="wallet && open(wallet.id)"
+    />
+
+    <div v-else-if="wallet" class="flex w-full flex-col gap-4">
       <div class="xl:hidden">
         <WalletMonthSwitcher v-model="month" class="w-full" />
       </div>
 
       <WalletLimitAlert v-if="limit" :limit :wallet-id="wallet.id" :is-owner="isOwner" />
 
-      <WalletStats :totals :limit :loading="!summaryLoaded && !summary" />
+      <WalletStats :totals :limit :limit-expected :loading="!summary" />
 
       <UTabs v-model="tab" :items="TABS" :content="false" variant="pill" class="2xl:hidden" />
 
@@ -159,19 +174,21 @@ const onRemove = (transaction: Transaction) =>
             v-model:page="page"
             :items="transactionPage.items"
             :total="transactionPage.total"
-            :categories
-            :members="wallet.members"
+            :categories="options?.categories ?? []"
+            :members="options?.members ?? []"
             :loading="!pageLoaded"
+            :refreshing
             :can-manage
             @edit="onEdit"
             @remove="onRemove"
+            @refresh="refresh"
           />
         </div>
 
         <div class="flex flex-col gap-4" :class="tab !== 'stats' && 'max-2xl:hidden'">
           <WalletContributions
             :contributions="summary?.contributions ?? []"
-            :members="wallet.members"
+            :members="options?.members ?? []"
             :loading="!summary"
           />
           <WalletCategoryBreakdown :rows="summary?.categories ?? []" :loading="!summary" />
@@ -186,7 +203,7 @@ const onRemove = (transaction: Transaction) =>
           label="Dodaj transakcję"
           size="lg"
           block
-          @click="openTransaction({ walletName: wallet.name })"
+          @click="openTransaction({ walletName: wallet.name, month })"
         />
       </div>
     </template>

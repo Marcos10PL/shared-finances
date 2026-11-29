@@ -1,6 +1,14 @@
 <script setup lang="ts">
-const { text } = defineProps<{
+const {
+  text,
+  icon = 'i-lucide-info',
+  label = 'Pokaż opis',
+  size = 'xs'
+} = defineProps<{
   text: string
+  icon?: string
+  label?: string
+  size?: 'xs' | 'sm' | 'lg'
 }>()
 </script>
 
@@ -9,10 +17,11 @@ const { text } = defineProps<{
     <UButton
       color="neutral"
       variant="ghost"
-      size="xs"
-      icon="i-lucide-info"
-      class="shrink-0 px-1 text-muted"
-      aria-label="Pokaż opis"
+      :size
+      :icon
+      class="shrink-0 text-muted"
+      :class="{ 'px-1': size === 'xs' }"
+      :aria-label="label"
     />
 
     <template #content>

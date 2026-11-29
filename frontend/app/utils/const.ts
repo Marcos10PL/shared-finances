@@ -59,8 +59,13 @@ export const ERROR_CODES = {
   CATEGORY_EXISTS: 'CATEGORY_EXISTS',
   CATEGORY_NOT_FOUND: 'CATEGORY_NOT_FOUND',
   DEFAULT_CATEGORY_READ_ONLY: 'DEFAULT_CATEGORY_READ_ONLY',
-  // TODO: BACKEND CONFIRM (waits for the transactions)
-  CATEGORY_IN_USE: 'CATEGORY_IN_USE'
+  CATEGORY_IN_USE: 'CATEGORY_IN_USE',
+
+  // transactions
+  TRANSACTION_NOT_FOUND: 'TRANSACTION_NOT_FOUND',
+  NOT_AUTHOR: 'NOT_AUTHOR',
+  INVALID_DATE: 'INVALID_DATE',
+  CATEGORY_TYPE_MISMATCH: 'CATEGORY_TYPE_MISMATCH'
 } as const
 
 export const INVITE_ERROR_MESSAGES: ErrorMessages = {
@@ -82,6 +87,17 @@ export const MEMBER_ERROR_MESSAGES: ErrorMessages = {
   [ERROR_CODES.OWNER_PROTECTED]: 'Nie można zmienić roli ani usunąć właściciela.',
   [ERROR_CODES.OWNER_CANNOT_LEAVE]: 'Właściciel nie może opuścić portfela. Usuń portfel.',
   [ERROR_CODES.MEMBER_NOT_FOUND]: 'Nie znaleziono tej osoby w portfelu.'
+}
+
+export const TRANSACTION_ERROR_MESSAGES: ErrorMessages = {
+  [ERROR_CODES.GUEST_READ_ONLY]:
+    'Wygląda na to, że twoja rola w portfelu została zmieniona – jako gość możesz tylko przeglądać portfel. Odśwież stronę, aby zobaczyć aktualny stan.',
+  [ERROR_CODES.TRANSACTION_NOT_FOUND]: 'Ta transakcja już nie istnieje.',
+  [ERROR_CODES.CATEGORY_NOT_FOUND]: 'Ta kategoria nie jest już dostępna w tym portfelu.',
+  // the next three should not happen, the interface does not allow them
+  [ERROR_CODES.NOT_AUTHOR]: 'Możesz zmieniać tylko własne transakcje.',
+  [ERROR_CODES.CATEGORY_TYPE_MISMATCH]: 'Kategoria nie pasuje do typu transakcji.',
+  [ERROR_CODES.INVALID_DATE]: 'Podaj prawidłową datę.'
 }
 
 export const CATEGORY_ERROR_MESSAGES: ErrorMessages = {
@@ -131,7 +147,6 @@ export const TRANSACTION_SORT_LABELS = {
 
 export const TRANSACTIONS_PAGE_SIZE = 12
 
-// TODO: BACKEND CONFIRM
 export const VALIDATION = {
   DISPLAY_NAME_MAX_LENGTH: 50,
   EMAIL_MAX_LENGTH: 254,

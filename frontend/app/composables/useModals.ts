@@ -27,6 +27,7 @@ export const useModals = () => {
       (editCategoryModal ??= createEditCategoryModal(overlay)).open({ category }),
     openTransaction: (props: {
       walletName: string
+      month?: string
       transaction?: Transaction
       authorName?: string
     }) => (transactionModal ??= createTransactionModal(overlay)).open(props),

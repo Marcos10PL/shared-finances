@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { Category, TransactionFilters, WalletMember } from '~/types'
+import type { Category, TransactionFilters, WalletPerson } from '~/types'
 
 const { categories, members } = defineProps<{
   categories: Category[]
-  members: WalletMember[]
+  members: WalletPerson[]
 }>()
 
 const open = defineModel<boolean>('open', { required: true })

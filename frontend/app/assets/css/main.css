@@ -16,6 +16,11 @@
   --color-chart-3: var(--color-teal-600);
   --color-chart-4: var(--color-pink-600);
   --color-chart-5: var(--color-sky-600);
+  --color-chart-6: var(--color-violet-600);
+  --color-chart-7: var(--color-lime-500);
+  --color-chart-8: var(--color-orange-600);
+  --color-chart-9: var(--color-fuchsia-600);
+  --color-chart-10: var(--color-emerald-600);
   --color-chart-other: var(--color-zinc-300);
 }
 
@@ -59,6 +64,11 @@
   --color-chart-3: var(--color-teal-400);
   --color-chart-4: var(--color-pink-400);
   --color-chart-5: var(--color-sky-300);
+  --color-chart-6: var(--color-violet-400);
+  --color-chart-7: var(--color-lime-400);
+  --color-chart-8: var(--color-orange-400);
+  --color-chart-9: var(--color-fuchsia-400);
+  --color-chart-10: var(--color-emerald-400);
   --color-chart-other: var(--color-zinc-600);
 }
 

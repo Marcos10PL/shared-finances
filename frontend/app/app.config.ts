@@ -51,6 +51,7 @@ export default defineAppConfig({
     },
     modal: {
       slots: {
+        header: 'pe-14 sm:pe-14',
         wrapper: 'min-w-0 flex-1',
         title: 'wrap-break-word',
         description: 'wrap-break-word'

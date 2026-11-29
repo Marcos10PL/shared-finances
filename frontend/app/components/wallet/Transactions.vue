@@ -4,21 +4,23 @@ import type {
   Transaction,
   TransactionFilters,
   TransactionSort,
-  WalletMember
+  WalletPerson
 } from '~/types'
 
-const { items, total, categories, members, loading, canManage } = defineProps<{
+const { items, total, categories, members, loading, refreshing, canManage } = defineProps<{
   items: Transaction[]
   total: number
   categories: Category[]
-  members: WalletMember[]
+  members: WalletPerson[]
   loading: boolean
+  refreshing: boolean
   canManage: (transaction: Transaction) => boolean
 }>()
 
 const emit = defineEmits<{
   edit: [transaction: Transaction]
   remove: [transaction: Transaction]
+  refresh: []
 }>()
 
 const filters = defineModel<TransactionFilters>('filters', { required: true })
@@ -46,7 +48,10 @@ const emptyText = computed(() =>
       :total
       :filter-count
       :locked="isLocked"
+      :loading
+      :refreshing
       @open-filters="filtersOpen = true"
+      @refresh="emit('refresh')"
     />
 
     <WalletFilters v-model="filters" v-model:open="filtersOpen" :categories :members />

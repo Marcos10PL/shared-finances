@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
-import type { Category, Transaction, WalletMember } from '~/types'
+import type { Category, Transaction, WalletPerson } from '~/types'
 const { items, categories, members, loading, canManage, emptyText } = defineProps<{
   items: Transaction[]
   categories: Category[]
-  members: WalletMember[]
+  members: WalletPerson[]
   loading: boolean
   canManage: (transaction: Transaction) => boolean
   emptyText: string
@@ -18,23 +18,25 @@ const emit = defineEmits<{
 const categoryById = computed(() => new Map(categories.map((category) => [category.id, category])))
 const memberById = computed(() => new Map(members.map((member) => [member.id, member])))
 
-const rows = computed<
-  {
-    transaction: Transaction
-    category: Category | undefined
-    author: WalletMember | undefined
-    amount: string
-    amountClass: string
-    actions: DropdownMenuItem[] | null
-  }[]
->(() =>
+const removedAsMissing = (person: WalletPerson | undefined) => (person?.role ? person : undefined)
+
+interface Row {
+  transaction: Transaction
+  category: Category | undefined
+  author: WalletPerson | undefined
+  amount: string
+  amountClass: string
+  actions: DropdownMenuItem[] | null
+}
+
+const rows = computed<Row[]>(() =>
   items.map((transaction) => {
     const isIncome = transaction.type === CATEGORY_TYPES.INCOME
 
     return {
       transaction,
       category: categoryById.value.get(transaction.categoryId),
-      author: memberById.value.get(transaction.authorId),
+      author: removedAsMissing(memberById.value.get(transaction.authorId)),
       amount: formatSignedCurrency(isIncome ? transaction.amount : -transaction.amount),
       amountClass: isIncome ? 'text-income' : 'text-expense',
       actions: canManage(transaction)
@@ -55,11 +57,19 @@ const rows = computed<
     }
   })
 )
-const hasActions = computed(() => rows.value.some((row) => row.actions))
 
 const isEmpty = computed(() => !loading && items.length === 0)
 
 const ROW_CLASS = 'h-16 *:px-4 *:py-3 *:shadow-[inset_0_1px_0_var(--ui-border)]'
+const CLICKABLE_ROW_CLASS =
+  'cursor-pointer transition-colors hover:bg-elevated/50 focus-visible:bg-elevated/50 focus-visible:outline-none'
+
+const onRowClick = (event: Event, row: Row) => {
+  if (!row.actions) return
+  if ((event.target as HTMLElement).closest('button, a')) return
+
+  emit('edit', row.transaction)
+}
 </script>
 
 <template>
@@ -71,7 +81,7 @@ const ROW_CLASS = 'h-16 *:px-4 *:py-3 *:shadow-[inset_0_1px_0_var(--ui-border)]'
         <col class="w-20" />
         <col class="w-36" />
         <col class="w-36" />
-        <col v-if="hasActions" class="w-14" />
+        <col class="w-20" />
       </colgroup>
 
       <thead class="bg-muted text-xs text-muted">
@@ -81,7 +91,7 @@ const ROW_CLASS = 'h-16 *:px-4 *:py-3 *:shadow-[inset_0_1px_0_var(--ui-border)]'
           <th>Autor</th>
           <th>Data</th>
           <th class="text-right!">Kwota</th>
-          <th v-if="hasActions"><span class="sr-only">Akcje</span></th>
+          <th><span class="sr-only">Akcje</span></th>
         </tr>
       </thead>
 
@@ -97,12 +107,19 @@ const ROW_CLASS = 'h-16 *:px-4 *:py-3 *:shadow-[inset_0_1px_0_var(--ui-border)]'
           <td><USkeleton class="size-6 rounded-full" /></td>
           <td><USkeleton class="h-5 w-20" /></td>
           <td><USkeleton class="ml-auto h-5 w-20" /></td>
-          <td v-if="hasActions" />
+          <td />
         </tr>
       </tbody>
 
       <tbody v-else>
-        <tr v-for="row in rows" :key="row.transaction.id" :class="ROW_CLASS">
+        <tr
+          v-for="row in rows"
+          :key="row.transaction.id"
+          :class="[ROW_CLASS, row.actions && CLICKABLE_ROW_CLASS]"
+          :tabindex="row.actions ? 0 : undefined"
+          @click="onRowClick($event, row)"
+          @keydown.enter.self="onRowClick($event, row)"
+        >
           <td>
             <div class="flex min-w-0 items-center gap-3">
               <CategoryTypeIcon :type="row.transaction.type" />
@@ -130,7 +147,7 @@ const ROW_CLASS = 'h-16 *:px-4 *:py-3 *:shadow-[inset_0_1px_0_var(--ui-border)]'
               <button
                 type="button"
                 class="cursor-pointer rounded-full"
-                :aria-label="`Autor: ${row.author?.displayName ?? 'Członek usunięty'}`"
+                :aria-label="`Autor: ${row.author?.displayName ?? 'Były członek'}`"
               >
                 <UiUserAvatar
                   v-if="row.author"
@@ -144,7 +161,7 @@ const ROW_CLASS = 'h-16 *:px-4 *:py-3 *:shadow-[inset_0_1px_0_var(--ui-border)]'
               <template #content>
                 <p class="px-3 py-2 text-sm text-default">
                   <template v-if="row.author">{{ row.author.displayName }}</template>
-                  <em v-else class="text-muted">Członek usunięty</em>
+                  <em v-else class="text-muted">Były członek</em>
                 </p>
               </template>
             </UPopover>
@@ -159,7 +176,7 @@ const ROW_CLASS = 'h-16 *:px-4 *:py-3 *:shadow-[inset_0_1px_0_var(--ui-border)]'
             {{ row.amount }}
           </td>
 
-          <td v-if="hasActions" class="text-right">
+          <td class="text-center">
             <UDropdownMenu v-if="row.actions" :items="row.actions" :content="{ align: 'end' }">
               <UButton
                 color="neutral"
@@ -168,6 +185,13 @@ const ROW_CLASS = 'h-16 *:px-4 *:py-3 *:shadow-[inset_0_1px_0_var(--ui-border)]'
                 :aria-label="`Akcje: ${row.transaction.name}`"
               />
             </UDropdownMenu>
+            <UiInfoPopover
+              v-else
+              icon="i-lucide-lock"
+              size="sm"
+              label="Dlaczego nie mogę edytować?"
+              text="Nie możesz edytować tej transakcji."
+            />
           </td>
         </tr>
       </tbody>

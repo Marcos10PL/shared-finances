@@ -49,3 +49,8 @@ export const shiftMonth = (month: string, delta: number) => {
 
 export const toDateKey = (date: Date) =>
   `${getMonthKey(date)}-${String(date.getDate()).padStart(2, '0')}`
+
+export const getLastDayOfMonth = (month: string) => {
+  const [year, number] = month.split('-').map(Number)
+  return toDateKey(new Date(year!, number!, 0))
+}

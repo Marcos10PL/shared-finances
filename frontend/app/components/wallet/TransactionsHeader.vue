@@ -4,10 +4,13 @@ defineProps<{
   total: number
   filterCount: number
   locked: boolean
+  loading: boolean
+  refreshing: boolean
 }>()
 
 const emit = defineEmits<{
   openFilters: []
+  refresh: []
 }>()
 
 const sort = defineModel<TransactionSort>('sort', { required: true })
@@ -51,6 +54,19 @@ const sortItems = Object.values(TRANSACTION_SORTS).map((value) => ({
         class="@max-xl:min-w-0 @max-xl:flex-1 @xl:ml-auto @xl:w-48"
         :ui="{ content: 'min-w-0', item: 'py-1.5' }"
       />
+
+      <UTooltip text="Odśwież">
+        <UButton
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-refresh-cw"
+          aria-label="Odśwież transakcje"
+          :loading="refreshing"
+          :disabled="loading"
+          class="shrink-0"
+          @click="emit('refresh')"
+        />
+      </UTooltip>
     </div>
   </div>
 </template>

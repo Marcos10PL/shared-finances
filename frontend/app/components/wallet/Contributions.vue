@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { MemberContribution, WalletMember } from '~/types'
+import type { MemberContribution, WalletPerson } from '~/types'
 
 const { contributions, members, loading } = defineProps<{
   contributions: MemberContribution[]
-  members: WalletMember[]
+  members: WalletPerson[]
   loading: boolean
 }>()
 
@@ -57,7 +57,7 @@ const visible = computed(() => {
           <UiUser
             :user-id="row.member.id"
             :name="row.member.displayName"
-            :description="WALLET_ROLE_LABELS[row.member.role]"
+            :description="row.member.role ? WALLET_ROLE_LABELS[row.member.role] : 'Były członek'"
             class="flex-1"
           />
 

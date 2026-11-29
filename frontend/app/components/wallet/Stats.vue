@@ -4,10 +4,12 @@ import type { MonthTotals, WalletLimit } from '~/types'
 const {
   totals,
   limit = undefined,
+  limitExpected = false,
   loading = false
 } = defineProps<{
   totals: MonthTotals
   limit?: WalletLimit
+  limitExpected?: boolean
   loading?: boolean
 }>()
 
@@ -44,7 +46,7 @@ const tiles = computed(() => [
       <UCard
         v-for="tile in tiles"
         :key="tile.label"
-        class="min-w-44 flex-auto"
+        class="min-w-[max(11rem,min-content)] flex-auto"
         :ui="{ body: 'p-4 sm:p-4' }"
       >
         <div class="flex items-center justify-between gap-2">
@@ -64,10 +66,10 @@ const tiles = computed(() => [
 
       <UCard
         v-if="limit && status"
-        class="min-w-52 flex-auto"
+        class="min-w-[max(13rem,min-content)] flex-auto"
         :ui="{ root: 'relative overflow-hidden', body: 'p-4 pb-5 sm:p-4 sm:pb-5' }"
       >
-        <div class="flex items-center justify-between gap-2">
+        <div class="flex min-h-7 items-center justify-between gap-2">
           <span class="text-sm text-muted">Limit miesięczny</span>
           <span class="text-sm font-medium" :class="LIMIT_STYLES[status.state].label">
             {{ formatPercent(status.percent) }}
@@ -93,6 +95,18 @@ const tiles = computed(() => [
             :style="{ left: `${limit.warningThreshold}%` }"
           />
         </div>
+      </UCard>
+
+      <UCard
+        v-else-if="loading && limitExpected"
+        class="min-w-[max(13rem,min-content)] flex-auto"
+        :ui="{ root: 'relative overflow-hidden', body: 'p-4 pb-5 sm:p-4 sm:pb-5' }"
+      >
+        <div class="flex min-h-7 items-center">
+          <span class="text-sm text-muted">Limit miesięczny</span>
+        </div>
+        <USkeleton class="mt-1 h-8 w-32" />
+        <div class="absolute inset-x-0 bottom-0 h-1.25 bg-elevated" />
       </UCard>
     </div>
   </div>

@@ -5,10 +5,12 @@ import type { Transaction } from '~/types'
 
 const {
   walletName,
+  month = undefined,
   transaction = undefined,
   authorName = undefined
 } = defineProps<{
   walletName: string
+  month?: string
   transaction?: Transaction
   authorName?: string
 }>()
@@ -17,19 +19,22 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const { user } = useAuth()
-const { categories } = useCategories()
-const { addTransaction, updateTransaction } = useTransactions()
+const { options, addTransaction, updateTransaction } = useTransactions()
 const { showSuccess, showError } = useToasts()
 
 const isEdit = computed(() => transaction !== undefined)
+
+function getDefaultDate() {
+  if (month && month < getMonthKey(new Date())) return getLastDayOfMonth(month)
+  return toDateKey(new Date())
+}
 
 const state = reactive<Partial<TransactionInput>>({
   type: transaction?.type ?? CATEGORY_TYPES.EXPENSE,
   name: transaction?.name ?? '',
   amount: transaction?.amount,
   categoryId: transaction?.categoryId,
-  date: transaction?.date ?? toDateKey(new Date()),
+  date: transaction?.date ?? getDefaultDate(),
   description: transaction?.description ?? ''
 })
 
@@ -46,7 +51,9 @@ const type = computed({
 })
 
 const categoryItems = computed<SelectMenuItem[][]>(() => {
-  const ofType = categories.value.filter((category) => category.type === state.type)
+  const ofType = (options.value?.categories ?? []).filter(
+    (category) => category.type === state.type
+  )
   const toItem = (category: (typeof ofType)[number]): SelectMenuItem => ({
     label: category.name,
     value: category.id
@@ -55,15 +62,14 @@ const categoryItems = computed<SelectMenuItem[][]>(() => {
   const own = ofType.filter((category) => category.userId !== null).map(toItem)
 
   return [
-    ...(own.length ? [[{ type: 'label' as const, label: 'Moje kategorie' }, ...own]] : []),
+    ...(own.length ? [[{ type: 'label' as const, label: 'Niestandardowe' }, ...own]] : []),
     ...(defaults.length ? [[{ type: 'label' as const, label: 'Domyślne' }, ...defaults]] : [])
   ]
 })
 
 const save = async (input: TransactionInput) => {
   if (transaction) return updateTransaction(transaction.id, input)
-
-  if (user.value) return addTransaction(input, user.value.id)
+  return addTransaction(input)
 }
 
 const addAnother = ref(false)
@@ -85,8 +91,10 @@ async function onSubmit(event: FormSubmitEvent<TransactionInput>) {
       loading.value = false
       nextTick(() => document.querySelector<HTMLInputElement>('#transaction-form input')?.focus())
     } else emit('close')
-  } catch {
-    showError('Nie udało się zapisać transakcji.')
+  } catch (error) {
+    showError(
+      getErrorMessage(error, TRANSACTION_ERROR_MESSAGES, 'Nie udało się zapisać transakcji.')
+    )
     loading.value = false
   }
 }
@@ -179,10 +187,19 @@ async function onSubmit(event: FormSubmitEvent<TransactionInput>) {
           </UFormField>
         </div>
 
+        <p
+          v-if="month && state.date && state.date.slice(0, 7) !== month"
+          class="text-xs text-warning"
+        >
+          Uwaga! Ta transakcja trafi do miesiąca
+          {{ formatMonth(state.date.slice(0, 7)).toLowerCase() }}, co różni się od aktualnie
+          przeglądanego.
+        </p>
+
         <p class="text-xs text-muted">
           <template v-if="transaction">
             Autor: <template v-if="authorName">{{ authorName }}</template><em v-else
-              >Członek usunięty</em
+              >Były członek</em
             >, data utworzenia:
             {{ formatDate(transaction.createdAt) }}
           </template>

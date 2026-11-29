@@ -1,210 +1,156 @@
-import type {
-  Category,
-  CategoryShare,
-  MonthSummary,
-  Transaction,
-  TransactionPage,
-  TransactionQuery,
-  TransactionSort
-} from '~/types'
+import type { MonthSummary, TransactionOptions, TransactionPage, TransactionQuery } from '~/types'
 import type { TransactionInput } from '~/schemas/transaction'
 
-// TODO: MOCK
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-// TODO: MOCK
-const COMPARATORS: Record<TransactionSort, (a: Transaction, b: Transaction) => number> = {
-  [TRANSACTION_SORTS.NEWEST]: (a, b) => b.date.localeCompare(a.date) || b.id - a.id,
-  [TRANSACTION_SORTS.OLDEST]: (a, b) => a.date.localeCompare(b.date) || a.id - b.id,
-  [TRANSACTION_SORTS.AMOUNT_DESC]: (a, b) => b.amount - a.amount,
-  [TRANSACTION_SORTS.AMOUNT_ASC]: (a, b) => a.amount - b.amount
-}
-
-// TODO: MOCK
-const round = (value: number) => Math.round(value * 100) / 100
-
-// TODO: MOCK
-const getTotals = (transactions: Transaction[]) => {
-  let income = 0
-  let expenses = 0
-
-  for (const transaction of transactions) {
-    if (transaction.type === CATEGORY_TYPES.INCOME) income += transaction.amount
-    else expenses += transaction.amount
-  }
-
-  return { income: round(income), expenses: round(expenses), balance: round(income - expenses) }
-}
-
-// TODO: MOCK
-const getCategoryBreakdown = (
-  transactions: Transaction[],
-  categories: Category[],
-  limit = 6
-): CategoryShare[] => {
-  const amounts = new Map<number, number>()
-
-  for (const transaction of transactions) {
-    if (transaction.type !== CATEGORY_TYPES.EXPENSE) continue
-    amounts.set(
-      transaction.categoryId,
-      (amounts.get(transaction.categoryId) ?? 0) + transaction.amount
-    )
-  }
-
-  const total = [...amounts.values()].reduce((sum, amount) => sum + amount, 0)
-  const share = (amount: number) => (total === 0 ? 0 : (amount / total) * 100)
-
-  const sorted = [...amounts]
-    .map(([id, amount]) => ({
-      id,
-      name: categories.find((category) => category.id === id)?.name ?? 'Inne',
-      amount: round(amount),
-      percent: share(amount)
-    }))
-    .sort((a, b) => b.amount - a.amount)
-
-  const rest = sorted.slice(limit)
-  if (rest.length === 0) return sorted
-
-  const restAmount = rest.reduce((sum, item) => sum + item.amount, 0)
-  return [
-    ...sorted.slice(0, limit),
-    { id: null, name: 'Pozostałe', amount: round(restAmount), percent: share(restAmount) }
-  ]
-}
+let pageRequest = 0
+let summaryRequest = 0
 
 export const useTransactions = () => {
-  const { categories } = useCategories()
+  const api = useApi()
+  const { fetchWallets } = useWallets()
+  const { showError } = useToasts()
 
-  // TODO: MOCK
-  const database = useState<Transaction[]>('transactions:database', () => [])
-  const memberIds = useState<number[]>('transactions:members', () => [])
+  const walletId = useState<number | null>('transactions:wallet', () => null)
   const page = useState<TransactionPage>('transactions:page', () => ({ items: [], total: 0 }))
   const summary = useState<MonthSummary | null>('transactions:summary', () => null)
+  const options = useState<TransactionOptions | null>('transactions:options', () => null)
   const pageLoaded = useState('transactions:page-loaded', () => false)
-  const summaryLoaded = useState('transactions:summary-loaded', () => false)
+  const error = useState('transactions:error', () => false)
+  const refreshing = useState('transactions:refreshing', () => false)
   const lastQuery = useState<TransactionQuery | null>('transactions:query', () => null)
 
-  let pageRequest = 0
-  let summaryRequest = 0
+  const fail = (cause: unknown) => {
+    if (getApiErrorCode(cause) === ERROR_CODES.WALLET_NOT_FOUND) {
+      if (walletId.value === null) return
+      walletId.value = null
+      showError('Nie masz już dostępu do tego portfela.')
+      fetchWallets()
+      return
+    }
 
-  // TODO: MOCK
-  const init = (ids: number[]) => {
-    memberIds.value = ids
-    database.value = []
+    error.value = true
+  }
+
+  const open = async (id: number) => {
+    walletId.value = id
     page.value = { items: [], total: 0 }
     summary.value = null
+    options.value = null
     pageLoaded.value = false
-    summaryLoaded.value = false
+    lastQuery.value = null
+    error.value = false
+
+    try {
+      options.value = await api<TransactionOptions>(`/api/wallets/${id}/filters`)
+    } catch (cause) {
+      fail(cause)
+    }
   }
 
-  // TODO: MOCK
-  const inMonth = (month: string) => database.value.filter((item) => item.date.startsWith(month))
-
-  // TODO: MOCK
-  const fetchPage = async (query: TransactionQuery) => {
-    const request = ++pageRequest
+  const fetchPage = async (query: TransactionQuery, silent = false) => {
     lastQuery.value = query
-    pageLoaded.value = false
+    if (!silent) pageLoaded.value = false
+    const request = ++pageRequest
 
-    await wait(300)
-    if (request !== pageRequest) return
+    try {
+      const result = await api<TransactionPage>(`/api/wallets/${walletId.value}/transactions`, {
+        query: {
+          month: query.month,
+          type: query.filters.type ?? undefined,
+          categoryIds: query.filters.categoryIds,
+          authorIds: query.filters.authorIds,
+          sort: query.sort,
+          page: query.page,
+          size: TRANSACTIONS_PAGE_SIZE
+        }
+      })
+      if (request !== pageRequest) return
 
-    const matching = filterTransactions(inMonth(query.month), query.filters).sort(
-      COMPARATORS[query.sort]
-    )
-    const start = (query.page - 1) * TRANSACTIONS_PAGE_SIZE
-    page.value = {
-      items: matching.slice(start, start + TRANSACTIONS_PAGE_SIZE),
-      total: matching.length
+      page.value = result
+      error.value = false
+    } catch (cause) {
+      if (request === pageRequest) fail(cause)
+    } finally {
+      if (request === pageRequest) pageLoaded.value = true
     }
-    pageLoaded.value = true
   }
 
-  // TODO: MOCK
-  const fetchSummary = async (month: string) => {
+  const fetchSummary = async (month: string, silent = false) => {
+    if (!silent) summary.value = null
     const request = ++summaryRequest
-    summaryLoaded.value = false
 
-    await wait(300)
-    if (request !== summaryRequest) return
-
-    const transactions = inMonth(month)
-    summary.value = {
-      ...getTotals(transactions),
-      contributions: memberIds.value
-        .map((memberId) => ({
-          memberId,
-          income: getTotals(transactions.filter((item) => item.authorId === memberId)).income,
-          expenses: getTotals(transactions.filter((item) => item.authorId === memberId)).expenses
-        }))
-        .sort((a, b) => b.expenses - a.expenses),
-      categories: getCategoryBreakdown(transactions, categories.value)
+    try {
+      const result = await api<MonthSummary>(`/api/wallets/${walletId.value}/summary`, {
+        query: { month }
+      })
+      if (request === summaryRequest) summary.value = result
+    } catch (cause) {
+      if (request === summaryRequest) fail(cause)
     }
-    summaryLoaded.value = true
   }
 
-  // TODO: MOCK
-  const toTransaction = (input: TransactionInput) => ({
+  const refresh = async () => {
+    if (!lastQuery.value) return
+
+    refreshing.value = true
+    await Promise.all([
+      fetchPage(lastQuery.value, true),
+      fetchSummary(lastQuery.value.month, true),
+      fetchWallets()
+    ])
+    refreshing.value = false
+  }
+
+  const toBody = (input: TransactionInput) => ({
     ...input,
     description: input.description || null
   })
 
-  const refresh = async () => {
-    if (!lastQuery.value) return
-    await Promise.all([fetchPage(lastQuery.value), fetchSummary(lastQuery.value.month)])
-  }
-
-  // TODO: MOCK
-  const addTransaction = async (input: TransactionInput, authorId: number) => {
-    await wait(300)
-    database.value.push({
-      id: Date.now(),
-      ...toTransaction(input),
-      authorId,
-      createdAt: new Date().toISOString()
+  const addTransaction = async (input: TransactionInput) => {
+    await api(`/api/wallets/${walletId.value}/transactions`, {
+      method: 'POST',
+      body: toBody(input)
     })
     await refresh()
   }
 
-  // TODO: MOCK
   const updateTransaction = async (id: number, input: TransactionInput) => {
-    await wait(300)
-    const index = database.value.findIndex((item) => item.id === id)
-    const current = database.value[index]
-    if (current) database.value[index] = { ...current, ...toTransaction(input) }
+    await api(`/api/wallets/${walletId.value}/transactions/${id}`, {
+      method: 'PUT',
+      body: toBody(input)
+    })
     await refresh()
   }
 
-  // TODO: MOCK
   const removeTransaction = async (id: number) => {
-    await wait(300)
-    database.value = database.value.filter((item) => item.id !== id)
+    await api(`/api/wallets/${walletId.value}/transactions/${id}`, { method: 'DELETE' })
     await refresh()
   }
 
   const reset = () => {
-    database.value = []
-    memberIds.value = []
+    walletId.value = null
     page.value = { items: [], total: 0 }
     summary.value = null
+    options.value = null
     pageLoaded.value = false
-    summaryLoaded.value = false
+    error.value = false
+    refreshing.value = false
     lastQuery.value = null
   }
 
   return {
     page,
     summary,
+    options,
     pageLoaded,
-    summaryLoaded,
-    init,
+    error,
+    refreshing,
+    open,
     fetchPage,
     fetchSummary,
     addTransaction,
     updateTransaction,
     removeTransaction,
+    refresh,
     reset
   }
 }

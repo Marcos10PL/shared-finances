@@ -28,6 +28,10 @@ export interface WalletMember {
   role: WalletRole
 }
 
+export interface WalletPerson extends Omit<WalletMember, 'role'> {
+  role: WalletRole | null
+}
+
 export interface WalletInvitation {
   id: number
   email: string
@@ -131,4 +135,9 @@ export interface MonthSummary {
   balance: number
   contributions: MemberContribution[]
   categories: CategoryShare[]
+}
+
+export interface TransactionOptions {
+  categories: Category[]
+  members: WalletPerson[]
 }
