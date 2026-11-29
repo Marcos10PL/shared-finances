@@ -1,0 +1,65 @@
+@baseUrl = http://localhost:8080
+@token = {{login.response.body.token}}
+# Podmień 1 na id swojego portfela (GET /api/wallets)
+@walletId = 1
+
+### 1. Logowanie
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "anna@test.pl", "password": "haslo1234" }
+
+### 2. Lista transakcji portfela, oczekiwane 200 ({ items, total }); domyślnie newest, page=1, size=12
+GET {{baseUrl}}/api/wallets/{{walletId}}/transactions
+Authorization: Bearer {{token}}
+
+### 2a. Lista z filtrami i sortowaniem, oczekiwane 200
+GET {{baseUrl}}/api/wallets/{{walletId}}/transactions?month=2026-11&type=EXPENSE&categoryIds=1,2&authorIds=1&sort=amountDesc&page=1&size=12
+Authorization: Bearer {{token}}
+
+### 2b. Nieznane sortowanie, oczekiwane 400 INVALID_SORT
+GET {{baseUrl}}/api/wallets/{{walletId}}/transactions?sort=losowo
+Authorization: Bearer {{token}}
+
+### 2c. Wartości do filtrów i formularza (kategorie: domyślne + właściciela; osoby: członkowie + byli autorzy), oczekiwane 200
+GET {{baseUrl}}/api/wallets/{{walletId}}/filters
+Authorization: Bearer {{token}}
+
+### 3. Nowy wydatek, oczekiwane 201
+# Podmień categoryId na id kategorii typu EXPENSE z GET /api/categories
+# @name created
+POST {{baseUrl}}/api/wallets/{{walletId}}/transactions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Zakupy", "type": "EXPENSE", "amount": 123.45, "categoryId": 1, "date": "2026-11-29", "description": "Biedronka" }
+
+### 4. Typ niezgodny z kategorią, oczekiwane 400 CATEGORY_TYPE_MISMATCH
+POST {{baseUrl}}/api/wallets/{{walletId}}/transactions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Pensja", "type": "INCOME", "amount": 5000, "categoryId": 1, "date": "2026-11-29" }
+
+### 5. Kwota 0, oczekiwane 400
+POST {{baseUrl}}/api/wallets/{{walletId}}/transactions
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Zakupy", "type": "EXPENSE", "amount": 0, "categoryId": 1, "date": "2026-11-29" }
+
+### 6. Edycja transakcji, oczekiwane 200
+PUT {{baseUrl}}/api/wallets/{{walletId}}/transactions/{{created.response.body.id}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Zakupy tygodniowe", "type": "EXPENSE", "amount": 150, "categoryId": 1, "date": "2026-11-28" }
+
+### 7. Usunięcie transakcji, oczekiwane 204
+DELETE {{baseUrl}}/api/wallets/{{walletId}}/transactions/{{created.response.body.id}}
+Authorization: Bearer {{token}}
+
+### 8. Ponowne usunięcie, oczekiwane 404 TRANSACTION_NOT_FOUND
+DELETE {{baseUrl}}/api/wallets/{{walletId}}/transactions/{{created.response.body.id}}
+Authorization: Bearer {{token}}

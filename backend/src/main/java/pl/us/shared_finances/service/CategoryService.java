@@ -11,6 +11,7 @@ import pl.us.shared_finances.dto.response.CategoryResponse;
 import pl.us.shared_finances.entity.Category;
 import pl.us.shared_finances.entity.User;
 import pl.us.shared_finances.repository.CategoryRepository;
+import pl.us.shared_finances.repository.TransactionRepository;
 import pl.us.shared_finances.repository.UserRepository;
 
 import java.util.ArrayList;
@@ -22,6 +23,7 @@ public class CategoryService {
 
     private final CategoryRepository categoryRepository;
     private final UserRepository userRepository;
+    private final TransactionRepository transactionRepository;
 
     // GET /api/categories
     @Transactional(readOnly = true)
@@ -80,10 +82,9 @@ public class CategoryService {
     public void delete(Long categoryId, Long userId) {
         Category category = requireOwnCategory(categoryId, userId);
 
-        // TODO: po dodaniu transakcji odrzucać usunięcie używanej kategorii albo nwm co jeszcze:
-        // if (transactionRepository.existsByCategoryId(categoryId)) {
-        //     throw new ResponseStatusException(HttpStatus.CONFLICT, "CATEGORY_IN_USE");
-        // }
+        if (transactionRepository.existsByCategoryId(categoryId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "CATEGORY_IN_USE");
+        }
 
         categoryRepository.delete(category);
     }
@@ -103,11 +104,6 @@ public class CategoryService {
     }
 
     private CategoryResponse toResponse(Category category) {
-        return new CategoryResponse(
-                category.getId(),
-                category.getName(),
-                category.getType(),
-                category.getUser() == null ? null : category.getUser().getId()
-        );
+        return CategoryResponse.from(category);
     }
 }
