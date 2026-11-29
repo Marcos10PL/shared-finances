@@ -11,14 +11,17 @@ import pl.us.shared_finances.dto.response.InvitationResponse;
 import pl.us.shared_finances.dto.response.MemberResponse;
 import pl.us.shared_finances.dto.response.WalletResponse;
 import pl.us.shared_finances.entity.*;
+import pl.us.shared_finances.entity.enums.CategoryType;
 import pl.us.shared_finances.entity.enums.InvitationStatus;
 import pl.us.shared_finances.entity.enums.WalletRole;
 import pl.us.shared_finances.repository.InvitationRepository;
 import pl.us.shared_finances.repository.MembershipRepository;
+import pl.us.shared_finances.repository.TransactionRepository;
 import pl.us.shared_finances.repository.UserRepository;
 import pl.us.shared_finances.repository.WalletRepository;
 
 import java.math.BigDecimal;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -30,6 +33,7 @@ public class WalletService {
     private final MembershipRepository membershipRepository;
     private final InvitationRepository invitationRepository;
     private final UserRepository userRepository;
+    private final TransactionRepository transactionRepository;
     private final WalletPermissionService permissionService;
 
     // POST /api/wallets
@@ -96,6 +100,22 @@ public class WalletService {
         walletRepository.deleteById(walletId);
     }
 
+    // saldo bieżącego miesiąca kalendarzowego: przychody minus wydatki
+    private BigDecimal getBalance(Long walletId) {
+        return currentMonthSum(walletId, CategoryType.INCOME)
+                .subtract(currentMonthSum(walletId, CategoryType.EXPENSE));
+    }
+
+    // wykorzystanie limitu: same wydatki w bieżącym miesiącu kalendarzowym
+    private BigDecimal getCurrentMonthExpenses(Long walletId) {
+        return currentMonthSum(walletId, CategoryType.EXPENSE);
+    }
+
+    private BigDecimal currentMonthSum(Long walletId, CategoryType type) {
+        YearMonth month = YearMonth.now();
+        return transactionRepository.sumAmountBetween(walletId, type, month.atDay(1), month.atEndOfMonth());
+    }
+
     private WalletResponse toResponse(Wallet wallet, WalletRole myRole) {
         List<MemberResponse> members = new ArrayList<>();
         Long ownerId = null;
@@ -132,8 +152,8 @@ public class WalletService {
                 wallet.getId(),
                 wallet.getName(),
                 myRole,
-                BigDecimal.ZERO, // TODO Szymon: saldo z transakcji
-                BigDecimal.ZERO, // TODO Szymon: wydatki w bieżącym miesiącu
+                getBalance(wallet.getId()),
+                getCurrentMonthExpenses(wallet.getId()),
                 wallet.getMonthlyLimit(),
                 wallet.getWarningThreshold(),
                 members,

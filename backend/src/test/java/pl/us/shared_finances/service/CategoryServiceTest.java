@@ -16,6 +16,7 @@ import pl.us.shared_finances.entity.Category;
 import pl.us.shared_finances.entity.User;
 import pl.us.shared_finances.entity.enums.CategoryType;
 import pl.us.shared_finances.repository.CategoryRepository;
+import pl.us.shared_finances.repository.TransactionRepository;
 import pl.us.shared_finances.repository.UserRepository;
 
 import java.util.List;
@@ -37,6 +38,9 @@ class CategoryServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private TransactionRepository transactionRepository;
 
     @InjectMocks
     private CategoryService categoryService;
@@ -171,6 +175,17 @@ class CategoryServiceTest {
         categoryService.delete(CATEGORY_ID, USER_ID);
 
         verify(categoryRepository).delete(kot);
+    }
+
+    @Test
+    void usuniecieUzywanej_CATEGORY_IN_USE() {
+        Category kot = category(CATEGORY_ID, "Kot", CategoryType.EXPENSE, user(USER_ID));
+        when(categoryRepository.findById(CATEGORY_ID)).thenReturn(Optional.of(kot));
+        when(transactionRepository.existsByCategoryId(CATEGORY_ID)).thenReturn(true);
+
+        assertError(() -> categoryService.delete(CATEGORY_ID, USER_ID),
+                HttpStatus.CONFLICT, "CATEGORY_IN_USE");
+        verify(categoryRepository, never()).delete(any());
     }
 
     @Test
