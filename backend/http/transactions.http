@@ -26,6 +26,11 @@ Authorization: Bearer {{token}}
 GET {{baseUrl}}/api/wallets/{{walletId}}/filters
 Authorization: Bearer {{token}}
 
+### 2d. Podsumowanie miesiąca (sumy, wkład członków, top 6 kategorii + Pozostałe), oczekiwane 200
+# bez month = bieżący miesiąc
+GET {{baseUrl}}/api/wallets/{{walletId}}/summary?month=2026-11
+Authorization: Bearer {{token}}
+
 ### 3. Nowy wydatek, oczekiwane 201
 # Podmień categoryId na id kategorii typu EXPENSE z GET /api/categories
 # @name created

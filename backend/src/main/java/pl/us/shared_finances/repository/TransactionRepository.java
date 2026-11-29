@@ -32,4 +32,39 @@ public interface TransactionRepository extends JpaRepository<Transaction, Long>,
             """)
     BigDecimal sumAmountBetween(@Param("walletId") Long walletId, @Param("type") CategoryType type,
                                 @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    // podsumowanie miesiąca: sumy per autor i typ (z nich liczą się też sumy całego portfela)
+    @Query("""
+            select t.author.id as authorId, t.type as type, sum(t.amount) as amount from Transaction t
+            where t.wallet.id = :walletId and t.date between :from and :to
+            group by t.author.id, t.type
+            """)
+    List<AuthorTypeSum> sumByAuthorAndType(@Param("walletId") Long walletId,
+                                           @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    // podsumowanie miesiąca: wydatki per kategoria, od największych
+    @Query("""
+            select t.category.id as categoryId, t.category.name as name, sum(t.amount) as amount from Transaction t
+            where t.wallet.id = :walletId and t.type = :type and t.date between :from and :to
+            group by t.category.id, t.category.name
+            order by sum(t.amount) desc, t.category.id asc
+            """)
+    List<CategorySum> sumByCategory(@Param("walletId") Long walletId, @Param("type") CategoryType type,
+                                    @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    interface AuthorTypeSum {
+        Long getAuthorId();
+
+        CategoryType getType();
+
+        BigDecimal getAmount();
+    }
+
+    interface CategorySum {
+        Long getCategoryId();
+
+        String getName();
+
+        BigDecimal getAmount();
+    }
 }
