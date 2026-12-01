@@ -138,6 +138,7 @@ async function onSubmit(event: FormSubmitEvent<TransactionInput>) {
               :max="VALIDATION.AMOUNT_MAX"
               :increment="false"
               :decrement="false"
+              :step-snapping="false"
               locale="pl-PL"
               :format-options="{
                 minimumFractionDigits: 2,
